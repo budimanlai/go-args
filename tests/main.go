@@ -3,7 +3,7 @@ package main
 import (
 	"fmt"
 
-	goargs "github.com/budimanlai/go-args"
+	goargs "github.com/Volta-Global/go-args"
 )
 
 func main() {
