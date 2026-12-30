@@ -1,3 +1,3 @@
-module github.com/Volta-Global/go-args
+module github.com/budimanlai/go-args
 
 go 1.15
