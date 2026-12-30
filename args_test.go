@@ -85,7 +85,7 @@ func TestCommand(t *testing.T) {
 		{[]string{"start-server", "--verbose"}, "start-server"},
 		{[]string{"deploy", "/etc/app.conf"}, "deploy"},
 		{[]string{"deploy", "-v", "token=x"}, "deploy"},
-		{[]string{"--verbose"}, ""},
+		{[]string{"--verbose"}, "verbose"}, // a flag is used only when no plain word
 		{[]string{"a b"}, ""},
 		{[]string{"port=1"}, ""},
 		// last plain word wins: go-cli relies on this.

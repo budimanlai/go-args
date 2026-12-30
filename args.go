@@ -16,11 +16,17 @@ import (
 //     the first '=' (surrounding spaces and leading dashes removed) is a valid
 //     key: letters, digits, '_', '.' and '-'. The value is everything after the
 //     first '=', unchanged. If a key is repeated, the last one wins.
-//   - Any other argument that is a plain word (letters, digits, '_', '.', ':',
-//     '-', not starting with '-') is a command. The last one wins, because
-//     go-cli appends the real command after the forwarded arguments.
-//   - Everything else (flags without '=', paths, URLs, free text) is ignored,
-//     but still returned by GetRawArgs.
+//   - Any other argument that is a plain word (letters, digits, '_', ':', '-',
+//     not starting with '-') is a command. The last one wins, because go-cli
+//     appends the real command after the forwarded arguments.
+//   - A flag without '=' (`--version`, `-v`, `--help`, `-h`) is used as the
+//     command (its name without the dashes) only when there is no plain word
+//     command, so `app --version` still reaches go-cli's `version` command.
+//   - Everything else (paths, URLs, free text) is ignored, but still returned
+//     by GetRawArgs.
+//
+// Args is not safe for concurrent use: do not call Parse/ParseArgs while
+// another goroutine reads it. Reading after parsing is safe.
 type Args struct {
 	ScriptName string
 	Command    string
@@ -51,6 +57,7 @@ func (a *Args) ParseArgs(argv []string) {
 	}
 	a.ScriptName = filepath.Base(argv[0])
 
+	flagCommand := ""
 	for _, obj := range argv[1:] {
 		a.rawArgs = append(a.rawArgs, obj)
 
@@ -58,8 +65,23 @@ func (a *Args) ParseArgs(argv []string) {
 			a.val[key] = value
 		} else if isCommand(obj) {
 			a.Command = obj
+		} else if name, ok := flagName(obj); ok {
+			flagCommand = name
 		}
 	}
+	if a.Command == "" {
+		a.Command = flagCommand
+	}
+}
+
+// flagName returns the name of a flag without '=' such as `--version` or
+// `-v`, without the dashes.
+func flagName(s string) (string, bool) {
+	name := strings.TrimLeft(s, "-")
+	if len(s)-len(name) > 2 || name == "" || name[0] == '-' || !isCommand(name) {
+		return "", false
+	}
+	return name, true
 }
 
 // splitKeyValue splits "key=value" at the first '='.
@@ -90,7 +112,7 @@ func isCommand(s string) bool {
 	for j := 0; j < len(s); j++ {
 		c := s[j]
 		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
-			c == '_' || c == '.' || c == ':' || c == '-') {
+			c == '_' || c == ':' || c == '-') {
 			return false
 		}
 	}
