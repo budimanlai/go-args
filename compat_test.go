@@ -48,6 +48,17 @@ var realWorld = [][]string{
 	{"app", "url=http://x/y?a=b", "run"},
 	{"app", "run", "key=a=b"},
 	{"app", "run", "port=1", "port=2"},
+	// go-cli built-in version command, and help flags.
+	{"app", "--version"},
+	{"app", "-v"},
+	{"app", "--help"},
+	{"app", "-h"},
+	{"app", "port=1", "--version"},
+	// real keys read by go-api-common.
+	{"app", "auto_renew", "date="},
+	{"app", "auto_renew_today", "dry_run=1", "limit="},
+	{"app", "debt_turn_off", "payment_id=", "tenant_id=7"},
+	{"app", "csms_billing", "date=2026-01-02", "dry_run=1"},
 }
 
 func TestCompatWithV002(t *testing.T) {
@@ -86,4 +97,45 @@ func nilIfEmpty(s []string) []string {
 		return nil
 	}
 	return s
+}
+
+// Abnormal input where the result intentionally differs from v0.0.2.
+func TestIntentionalDifferences(t *testing.T) {
+	cases := []struct {
+		argv    []string
+		cmd     string
+		key     string
+		wantVal string
+	}{
+		{[]string{"run", "."}, "run", "", ""},
+		{[]string{"run", ".."}, "run", "", ""},
+		{[]string{"run", "app.conf"}, "run", "", ""},
+		{[]string{"run", "--verbose"}, "run", "", ""},
+		{[]string{"run", "user@host"}, "run", "", ""},
+		{[]string{"run", "a/b=c"}, "run", "b", ""},
+		{[]string{"run", "a b=c"}, "run", "b", ""},
+		{[]string{"run", "$x=1"}, "run", "x", ""},
+		{[]string{"run", "key:x=1"}, "run", "x", ""},
+		{[]string{"run", "[a]=1"}, "run", "", ""},
+		{[]string{"run", "\u00e9=1"}, "run", "", ""},
+		{[]string{"run", "=x"}, "run", "", ""},
+		{[]string{"run", "-"}, "run", "", ""},
+		{[]string{"run", "--"}, "run", "", ""},
+		{[]string{"run", "---x"}, "run", "", ""},
+		{[]string{"--version", "start"}, "start", "", ""},
+		{[]string{"--version"}, "version", "", ""},
+		{[]string{"-h"}, "h", "", ""},
+	}
+	for _, c := range cases {
+		a := parse(c.argv...)
+		if a.Command != c.cmd {
+			t.Errorf("%v: Command = %q, want %q", c.argv, a.Command, c.cmd)
+		}
+		if _, ok := a.Lookup(c.key); c.key != "" && ok {
+			t.Errorf("%v: key %q must not be set", c.argv, c.key)
+		}
+		if c.key == "" && len(a.val) != 0 {
+			t.Errorf("%v: unexpected values %v", c.argv, a.val)
+		}
+	}
 }
